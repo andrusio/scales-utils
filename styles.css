@@ -448,6 +448,15 @@ button.primary:hover { filter: brightness(1.08); background: var(--accent); }
 }
 
 /* ---- Identificador de acordes ---- */
+/* El instrumento queda fijo arriba al scrollear, como el círculo de quintas. */
+#view-chords .board-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding: .5rem .6rem .6rem;
+  background: var(--bg);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .55);
+}
 .instrument-line {
   display: flex;
   flex-wrap: wrap;
@@ -479,6 +488,16 @@ button.primary:hover { filter: brightness(1.08); background: var(--accent); }
 .tone-row.absent { opacity: .55; border-style: dashed; }
 .tone-note { font-family: var(--mono); font-weight: 700; font-size: 1.05rem; }
 .tone-tag { font-size: .75rem; color: var(--warn); margin-left: .3rem; }
+.chord-dict { margin: 0; }
+/* Escritorio: a la izquierda el detalle del acorde y debajo los guardados (solo si
+   hay); a la derecha el diccionario. En móvil: detalle, diccionario, guardados. */
+@media (min-width: 761px) {
+  #view-chords .panels > .panel { grid-column: 1; align-self: start; }
+  #view-chords .panels > .dict-panel { grid-column: 2; grid-row: 1 / span 2; }
+}
+.dict-family { margin: .8rem 0 0; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+.dict-types { margin-top: .35rem; }
+.dict-types .key-btn:disabled { opacity: .45; cursor: not-allowed; }
 .chord-alt-head { margin: .9rem 0 .4rem; color: var(--muted); font-size: .88rem; }
 .chord-alts { margin-top: 0; }
 .chord-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }

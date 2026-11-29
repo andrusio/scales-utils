@@ -197,3 +197,47 @@ test('toda escala sugerida existe en el catálogo del visor', () => {
 test('las extensiones suenan una octava arriba', () => {
   assert.deepEqual(K.chordPitches(0, '13', null, 48), [48, 52, 55, 58, 62, 69]);
 });
+
+// ---- Diccionario de acordes ----
+
+test('las familias del diccionario cubren cada tipo reconocido, una sola vez', () => {
+  const listed = K.FAMILIES.flatMap((f) => f.types);
+  assert.deepEqual([...listed].sort(), K.TYPES.map((t) => t.id).sort());
+});
+
+function readsBack(pitches, root, typeId) {
+  const bass = Math.min(...pitches) % 12;
+  const r = K.identify(pitches, bass);
+  return r.exact.some((x) => x.root === root && x.typeId === typeId);
+}
+
+test('cada acorde del diccionario tiene digitación de guitarra que se lee de vuelta', () => {
+  const open = K.openPitches(['E', 'A', 'D', 'G', 'B', 'E']);
+  for (const type of K.TYPES) {
+    for (let root = 0; root < 12; root++) {
+      const v = K.voicing(root, type.id, open, 15);
+      assert.ok(v, `${K.NAMES[root]} ${type.id} sin digitación`);
+      const pitches = v.map((p) => open[p.string] + p.fret);
+      assert.ok(readsBack(pitches, root, type.id), `${K.NAMES[root]} ${type.id} no se lee de vuelta`);
+      assert.equal(new Set(v.map((p) => p.string)).size, v.length);
+    }
+  }
+});
+
+test('digitación de bajo (4 cuerdas): omite quinta/novena cuando no entran', () => {
+  const open = K.openPitches(['E', 'A', 'D', 'G']);
+  const v = K.voicing(pc('C'), '13', open, 15);
+  assert.ok(v);
+  assert.equal(v.length, 4);
+  assert.ok(readsBack(v.map((p) => open[p.string] + p.fret), pc('C'), '13'));
+});
+
+test('cada acorde del diccionario tiene forma en el piano y se lee de vuelta', () => {
+  for (const type of K.TYPES) {
+    for (let root = 0; root < 12; root++) {
+      const pitches = K.pianoPitches(root, type.id, 48);
+      assert.ok(Math.min(...pitches) >= 48 && Math.max(...pitches) <= 72);
+      assert.ok(readsBack(pitches, root, type.id), `${K.NAMES[root]} ${type.id}`);
+    }
+  }
+});

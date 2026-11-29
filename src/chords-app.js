@@ -11,6 +11,8 @@
     reading: 0,           // lectura elegida entre las exactas
     saved: [],            // acordes guardados: {root, typeId, bass}
     capo: 0,
+    dictRoot: null,       // nota elegida en el selector mientras no haya un acorde identificado
+    dictMsg: '',          // aviso del selector (acorde sin digitación en este instrumento)
   };
 
   const el = {
@@ -19,6 +21,8 @@
     editInstrument: document.getElementById('chord-edit-instrument'),
     clearBoard: document.getElementById('chord-clear-board'),
     result: document.getElementById('chord-result'),
+    dict: document.getElementById('chord-dict'),
+    savedPanel: document.getElementById('saved-panel'),
     saved: document.getElementById('saved-chords'),
     savedTools: document.getElementById('saved-tools'),
     toCircle: document.getElementById('to-circle'),
@@ -90,6 +94,8 @@
     const info = window.InstrumentMode.cellInfo(cell, config());
     if (window.InstrumentMode.togglePosition(state.positions, info)) window.Sound.tap(info.pitch);
     state.reading = 0;
+    state.dictRoot = null;
+    state.dictMsg = '';
     render();
   });
 
@@ -166,6 +172,71 @@
     if (playBtn) playBtn.addEventListener('click', function () { window.Sound.chord(markedMidis(), false); });
     const arpBtn = document.getElementById('play-arp');
     if (arpBtn) arpBtn.addEventListener('click', function () { window.Sound.chord(markedMidis(), true); });
+  }
+
+
+  // ---- Diccionario: elegir un acorde (nota y variación) ----
+  // El selector refleja el acorde que forman las notas marcadas; si no hay un acorde
+  // identificado queda vacío. Elegir uno arma sus notas en el instrumento.
+  function loadChord(root, typeId) {
+    const cfg = config();
+    const marks = [];
+    if (isPiano()) {
+      K.pianoPitches(root, typeId, window.InstrumentMode.PIANO_LOW).forEach(function (p) {
+        marks.push({ key: 'p' + p, pitch: p });
+      });
+    } else {
+      const v = K.voicing(root, typeId, K.openPitches(cfg.tuning), cfg.frets);
+      (v || []).forEach(function (x) {
+        marks.push({ key: x.string + ':' + x.fret, pitch: window.Fretboard.midiAt(cfg, x.string, x.fret) });
+      });
+    }
+    state.positions.clear();
+    marks.forEach(function (m) { state.positions.set(m.key, { pitch: m.pitch }); });
+    state.dictRoot = root;
+    state.dictMsg = marks.length ? '' : 'Este acorde no se puede armar en este instrumento.';
+    const r = analyze();
+    const idx = r ? r.exact.findIndex(function (x) { return x.root === root && x.typeId === typeId; }) : -1;
+    state.reading = Math.max(idx, 0);
+    render();
+    if (marks.length) window.Sound.chord(markedMidis(), false);
+  }
+
+  function renderDict(r) {
+    const reading = currentReading(r);
+    const root = reading ? reading.root : state.dictRoot;
+    const typeId = reading ? reading.typeId : null;
+    let html = '<p class="chord-alt-head">' + (r ? 'Elegir un acorde:' : 'O empezá desde un acorde seleccionándolo:') + '</p>' +
+      '<div class="note-grid">';
+    for (let pc = 0; pc < 12; pc++) {
+      html += '<button type="button" class="note-btn' + (pc === root ? ' active' : '') + '" data-dict-root="' + pc + '">' + nameHtml(K.NAMES[pc]) + '</button>';
+    }
+    html += '</div>';
+    K.FAMILIES.forEach(function (fam) {
+      html += '<p class="dict-family">' + fam.name + '</p><div class="chips dict-types">';
+      fam.types.forEach(function (id) {
+        const type = K.typeById(id);
+        const text = root === null ? (type.suffix || 'Mayor') : K.chordInfo(root, id).baseLabel;
+        html += '<button type="button" class="key-btn' + (id === typeId ? ' active' : '') + '" data-dict-type="' + id + '"' +
+          (root === null ? ' disabled' : '') + ' title="' + type.name + '">' + text + '</button>';
+      });
+      html += '</div>';
+    });
+    if (state.dictMsg) html += '<p class="keys-head warn">' + state.dictMsg + '</p>';
+    el.dict.innerHTML = html;
+
+    el.dict.querySelectorAll('[data-dict-root]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        const pc = Number(b.dataset.dictRoot);
+        if (typeId) { loadChord(pc, typeId); return; }
+        state.dictRoot = pc;
+        state.dictMsg = '';
+        renderDict(r);
+      });
+    });
+    el.dict.querySelectorAll('[data-dict-type]').forEach(function (b) {
+      b.addEventListener('click', function () { loadChord(root, b.dataset.dictType); });
+    });
   }
 
   // ---- Lista de acordes guardados ----
@@ -247,9 +318,6 @@
 
   function renderSaved() {
     el.saved.innerHTML = '';
-    if (!state.saved.length) {
-      el.saved.innerHTML = '<p class="empty">Todavía no guardaste acordes. Armá uno en el instrumento y tocá “Guardar acorde”.</p>';
-    }
     state.saved.forEach(function (c, i) {
       const chip = document.createElement('span');
       chip.className = 'chip' + (K.typeById(c.typeId).triad ? '' : ' out');
@@ -264,6 +332,7 @@
       el.saved.appendChild(chip);
     });
     const empty = state.saved.length === 0;
+    el.savedPanel.hidden = empty;
     el.toCircle.disabled = empty;
     el.savedClear.disabled = empty;
     el.savedTools.hidden = empty;
@@ -321,6 +390,8 @@
   el.clearBoard.addEventListener('click', function () {
     state.positions.clear();
     state.reading = 0;
+    state.dictRoot = null;
+    state.dictMsg = '';
     render();
   });
 
@@ -330,6 +401,8 @@
   function resetBoard() {
     state.positions.clear();
     state.reading = 0;
+    state.dictRoot = null;
+    state.dictMsg = '';
     render();
     renderCapo();
   }
@@ -359,6 +432,7 @@
     const r = analyze();
     renderBoard(currentReading(r));
     renderResult(r);
+    renderDict(r);
   }
 
   render();

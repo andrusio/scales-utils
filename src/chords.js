@@ -94,6 +94,16 @@
     { id: 'maj7#5', suffix: 'maj7#5', name: 'Séptima mayor aumentada', tones: ['1', '3', '#5', '7'],    triad: null },
   ];
 
+  // Familias para el diccionario de acordes: cada tipo de TYPES en un solo grupo.
+  const FAMILIES = [
+    { id: 'triads',   name: 'Tríadas',               types: ['maj', 'min', 'dim', 'aug'] },
+    { id: 'sus',      name: 'Suspendidos y quintas', types: ['sus2', 'sus4', '5', '7sus4', '7sus2', '9sus4'] },
+    { id: 'sevenths', name: 'Séptimas',              types: ['7', 'maj7', 'm7', 'm7b5', 'dim7', 'mmaj7', '7#5', 'maj7#5'] },
+    { id: 'added',    name: 'Sextas y agregados',    types: ['6', 'm6', '69', 'm69', 'add9', 'madd9', 'add11', 'madd11'] },
+    { id: 'ext',      name: 'Novenas y extensiones', types: ['9', 'maj9', 'm9', 'mmaj9', '11', 'm11', '13', 'm13', 'maj13'] },
+    { id: 'altered',  name: 'Alterados',             types: ['7b9', '7#9', '7b5', '7#11', 'maj7#11'] },
+  ];
+
   // Variantes a comparar: cada tipo completo y versiones con notas omitidas,
   // como se tocan en la guitarra: sin quinta justa en los de 4 o más notas, y
   // en los 11 y 13 también sin novena. Cuantas más notas faltan, menos prioridad.
@@ -263,6 +273,59 @@
     return out;
   }
 
+  // Una digitación del acorde para un instrumento de cuerdas: una nota por cuerda,
+  // en cuerdas contiguas, con la tónica en la más grave y dentro de un tramo corto
+  // del mástil. `open`: alturas de las cuerdas al aire (openPitches). Si hay más
+  // notas que cuerdas se omiten la quinta y la novena (si el tipo lo permite).
+  // Devuelve [{string, fret}] o null si no hay forma de tocarlo.
+  function voicing(root, typeId, open, frets) {
+    const type = typeById(typeId);
+    if (!type) return null;
+    const degrees = type.tones.slice();
+    const droppable = type.optional || (type.tones.length >= 4 && type.tones.indexOf('5') >= 0 ? ['5'] : []);
+    droppable.forEach(function (d) {
+      const i = degrees.indexOf(d);
+      if (degrees.length > open.length && i >= 0) degrees.splice(i, 1);
+    });
+    if (degrees.length > open.length) return null;
+    const pcs = degrees.map(function (d) { return mod(root + DEGREE_SEMIS[d]); });
+    const n = pcs.length;
+
+    function fill(s, lo, hi, left, chosen) {
+      if (s === chosen.start + n) return true;
+      const candidates = s === chosen.start ? [pcs[0]] : left;
+      for (const pc of candidates) {
+        for (let f = lo + mod(pc - open[s] - lo); f <= hi; f += 12) {
+          chosen.frets[s] = f;
+          if (fill(s + 1, lo, hi, left.filter(function (p) { return p !== pc; }), chosen)) return true;
+        }
+      }
+      return false;
+    }
+
+    for (let span = 3; span <= frets; span++) {
+      for (let f0 = 0; f0 <= Math.max(0, frets - span); f0++) {
+        for (let start = 0; start + n <= open.length; start++) {
+          const chosen = { start: start, frets: {} };
+          if (fill(start, f0, Math.min(frets, f0 + span), pcs.slice(1), chosen)) {
+            const out = [];
+            for (let s = start; s < start + n; s++) out.push({ string: s, fret: chosen.frets[s] });
+            return out;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  // Alturas de un acorde en el piano: la tónica en la octava que empieza en `low`
+  // y el resto arriba, a menos de una octava (así entra en un teclado corto).
+  function pianoPitches(root, typeId, low) {
+    const type = typeById(typeId);
+    const rootPitch = low + mod(root - low);
+    return type.tones.map(function (d) { return rootPitch + mod(DEGREE_SEMIS[d]); });
+  }
+
   // Qué escala tocar sobre un acorde. Con tonalidad (`key`, mayor) y si el acorde
   // es diatónico, el modo de su grado (ii → dórico, V → mixolidio...). Si no, una
   // escala típica según el tipo de acorde.
@@ -315,7 +378,8 @@
   }
 
   return {
-    NAMES: NAMES, DEGREE_NAMES: DEGREE_NAMES, INTERVAL_NAMES: INTERVAL_NAMES, TYPES: TYPES,
+    NAMES: NAMES, DEGREE_NAMES: DEGREE_NAMES, INTERVAL_NAMES: INTERVAL_NAMES, TYPES: TYPES, FAMILIES: FAMILIES,
+    voicing: voicing, pianoPitches: pianoPitches,
     identify: identify, openPitches: openPitches,
     typeById: typeById, chordInfo: chordInfo, chordPitches: chordPitches, chordScale: chordScale,
   };
