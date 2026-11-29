@@ -13,6 +13,7 @@
     capo: 0,
     dictRoot: null,       // nota elegida en el selector mientras no haya un acorde identificado
     dictMsg: '',          // aviso del selector (acorde sin digitación en este instrumento)
+    shell: false,         // posiciones del mástil: completas o shell (sin quinta)
   };
 
   const el = {
@@ -178,18 +179,92 @@
   // ---- Diccionario: elegir un acorde (nota y variación) ----
   // El selector refleja el acorde que forman las notas marcadas; si no hay un acorde
   // identificado queda vacío. Elegir uno arma sus notas en el instrumento.
-  function loadChord(root, typeId) {
+  function openPitches() { return K.openPitches(config().tuning); }
+
+  // Posiciones del acorde en el mástil (completas o shell, si el tipo lo admite).
+  function chordPositions(root, typeId) {
+    const shell = state.shell && K.hasShell(typeId);
+    return K.positions(root, typeId, openPitches(), config().frets, shell);
+  }
+
+  // Orden a lo largo del mástil: traste de la tónica del bajo, luego la cuerda.
+  function posKey(string, fret) { return fret * 100 + string; }
+
+  // Forma marcada en el mástil: trastes por cuerda y la nota más grave.
+  function boardShape() {
+    const frets = new Array(config().tuning.length).fill(null);
+    let bass = null;
+    state.positions.forEach(function (p, key) {
+      const parts = key.split(':');
+      if (parts.length !== 2) return;
+      const s = Number(parts[0]);
+      frets[s] = Number(parts[1]);
+      if (!bass || p.pitch < bass.pitch) bass = { string: s, fret: frets[s], pitch: p.pitch };
+    });
+    return { frets: frets, bass: bass };
+  }
+
+  // Dónde está la forma actual dentro de la lista: índice exacto, o anterior/siguiente.
+  function locate(list) {
+    const cur = boardShape();
+    const exact = list.findIndex(function (v) { return v.frets.join() === cur.frets.join(); });
+    if (exact >= 0) return { index: exact, prev: exact - 1, next: exact + 1 < list.length ? exact + 1 : -1 };
+    if (!cur.bass) return { index: -1, prev: -1, next: list.length ? 0 : -1 };
+    const k = posKey(cur.bass.string, cur.bass.fret);
+    let prev = -1;
+    let next = -1;
+    list.forEach(function (v, i) {
+      const vk = posKey(v.string, v.fret);
+      if (vk < k) prev = i;
+      if (vk > k && next < 0) next = i;
+    });
+    return { index: -1, prev: prev, next: next };
+  }
+
+  // La posición de la lista más cercana a la forma actual (para transportar o
+  // cambiar de tipo sin saltar de zona del mástil).
+  function nearest(list) {
+    const cur = boardShape();
+    if (!cur.bass || !list.length) return list[0] || null;
+    const k = cur.bass.fret;
+    return list.reduce(function (a, b) { return Math.abs(b.fret - k) < Math.abs(a.fret - k) ? b : a; });
+  }
+
+  function currentInversion(reading) {
+    if (!reading) return 0;
+    const tone = reading.tones.filter(function (t) { return t.pc === reading.bass; })[0];
+    const i = tone ? K.inversionDegrees(reading.typeId).indexOf(tone.degree) : -1;
+    return Math.max(i, 0);
+  }
+
+  // Arma el acorde en el instrumento. `opts.frets`: forma exacta (cuerdas);
+  // `opts.inversion`: inversión (piano). Sin opts, se queda cerca de lo que había.
+  function loadChord(root, typeId, opts) {
+    const o = opts || {};
     const cfg = config();
     const marks = [];
     if (isPiano()) {
-      K.pianoPitches(root, typeId, window.InstrumentMode.PIANO_LOW).forEach(function (p) {
+      const inv = o.inversion !== undefined ? o.inversion : currentInversion(currentReading(analyze()));
+      const valid = inv < K.inversionDegrees(typeId).length ? inv : 0;
+      K.pianoPitches(root, typeId, window.InstrumentMode.PIANO_LOW, valid).forEach(function (p) {
         marks.push({ key: 'p' + p, pitch: p });
       });
     } else {
-      const v = K.voicing(root, typeId, K.openPitches(cfg.tuning), cfg.frets);
-      (v || []).forEach(function (x) {
-        marks.push({ key: x.string + ':' + x.fret, pitch: window.Fretboard.midiAt(cfg, x.string, x.fret) });
-      });
+      let frets = o.frets;
+      if (!frets) {
+        const pick = nearest(chordPositions(root, typeId));
+        if (pick) frets = pick.frets;
+      }
+      if (frets) {
+        frets.forEach(function (f, s) {
+          if (f !== null) marks.push({ key: s + ':' + f, pitch: window.Fretboard.midiAt(cfg, s, f) });
+        });
+      } else {
+        // Afinaciones o instrumentos raros: una forma cualquiera, si la hay.
+        (K.voicing(root, typeId, openPitches(), cfg.frets) || []).forEach(function (x) {
+          marks.push({ key: x.string + ':' + x.fret, pitch: window.Fretboard.midiAt(cfg, x.string, x.fret) });
+        });
+      }
     }
     state.positions.clear();
     marks.forEach(function (m) { state.positions.set(m.key, { pitch: m.pitch }); });
@@ -202,11 +277,69 @@
     if (marks.length) window.Sound.chord(markedMidis(), false);
   }
 
+  const INVERSION_LABELS = ['Fundamental', '1ª inv.', '2ª inv.', '3ª inv.'];
+
+  // Controles de posición: inversión en el piano; flechas por el mástil y
+  // completo/shell en cuerdas.
+  function voicingHtml(reading) {
+    if (!reading) return '';
+    if (isPiano()) {
+      const inv = currentInversion(reading);
+      let html = '<div class="dict-pos"><span class="dict-pos-label">Inversión</span><div class="seg wrap">';
+      K.inversionDegrees(reading.typeId).forEach(function (d, i) {
+        html += '<button type="button" data-inv="' + i + '" aria-pressed="' + (i === inv) + '">' + INVERSION_LABELS[i] + '</button>';
+      });
+      return html + '</div></div>';
+    }
+    const list = chordPositions(reading.root, reading.typeId);
+    const at = locate(list);
+    const n = config().tuning.length;
+    let text;
+    if (!list.length) text = 'Sin posiciones para este instrumento';
+    else if (at.index < 0) text = 'Forma armada a mano · ' + list.length + ' posiciones';
+    else {
+      const v = list[at.index];
+      text = 'Posición ' + (at.index + 1) + ' de ' + list.length + ' · tónica en ' + (n - v.string) + 'ª cuerda, ' +
+        (v.fret === 0 ? 'al aire' : 'traste ' + v.fret);
+    }
+    let html = '<div class="dict-pos">' +
+      '<button type="button" class="pos-arrow" data-pos="' + at.prev + '"' + (at.prev < 0 ? ' disabled' : '') + ' aria-label="Posición anterior (más grave)">◀</button>' +
+      '<span class="dict-pos-text">' + text + '</span>' +
+      '<button type="button" class="pos-arrow" data-pos="' + at.next + '"' + (at.next < 0 ? ' disabled' : '') + ' aria-label="Posición siguiente (más aguda)">▶</button>';
+    if (K.hasShell(reading.typeId)) {
+      html += '<div class="seg" role="group" aria-label="Forma del acorde">' +
+        '<button type="button" data-shell="0" aria-pressed="' + !state.shell + '">Completo</button>' +
+        '<button type="button" data-shell="1" aria-pressed="' + state.shell + '">Shell</button></div>';
+    }
+    return html + '</div>';
+  }
+
+  function bindVoicing(reading) {
+    if (!reading) return;
+    el.dict.querySelectorAll('[data-inv]').forEach(function (b) {
+      b.addEventListener('click', function () { loadChord(reading.root, reading.typeId, { inversion: Number(b.dataset.inv) }); });
+    });
+    el.dict.querySelectorAll('[data-pos]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        const v = chordPositions(reading.root, reading.typeId)[Number(b.dataset.pos)];
+        if (v) loadChord(reading.root, reading.typeId, { frets: v.frets });
+      });
+    });
+    el.dict.querySelectorAll('[data-shell]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        const shell = b.dataset.shell === '1';
+        if (shell === state.shell) return;
+        state.shell = shell;
+        loadChord(reading.root, reading.typeId);
+      });
+    });
+  }
+
   function renderDict(r) {
     const reading = currentReading(r);
     const root = reading ? reading.root : state.dictRoot;
     const typeId = reading ? reading.typeId : null;
-    let html = '<p class="chord-alt-head">' + (r ? 'Elegir un acorde:' : 'O empezá desde un acorde seleccionándolo:') + '</p>' +
+    let html = voicingHtml(reading) + '<p class="chord-alt-head">' + (r ? 'Elegir un acorde:' : 'O empezá desde un acorde seleccionándolo:') + '</p>' +
       '<div class="note-grid">';
     for (let pc = 0; pc < 12; pc++) {
       html += '<button type="button" class="note-btn' + (pc === root ? ' active' : '') + '" data-dict-root="' + pc + '">' + nameHtml(K.NAMES[pc]) + '</button>';
@@ -237,6 +370,7 @@
     el.dict.querySelectorAll('[data-dict-type]').forEach(function (b) {
       b.addEventListener('click', function () { loadChord(root, b.dataset.dictType); });
     });
+    bindVoicing(reading);
   }
 
   // ---- Lista de acordes guardados ----

@@ -320,10 +320,126 @@
 
   // Alturas de un acorde en el piano: la tónica en la octava que empieza en `low`
   // y el resto arriba, a menos de una octava (así entra en un teclado corto).
-  function pianoPitches(root, typeId, low) {
+  // Grados que pueden ir en el bajo para invertir el acorde: los de la tríada y la
+  // séptima o sexta (no las extensiones 9, 11, 13). Índice 0 = fundamental.
+  function inversionDegrees(typeId) {
+    return typeById(typeId).tones.filter(function (d) { return Number(d.replace(/[#b]/g, '')) < 9; });
+  }
+
+  // Con `inversion` (índice en inversionDegrees) ese grado va en el bajo y el resto
+  // arriba en posición cerrada. Siempre entra entre `low` y `low` + 23.
+  function pianoPitches(root, typeId, low, inversion) {
     const type = typeById(typeId);
-    const rootPitch = low + mod(root - low);
-    return type.tones.map(function (d) { return rootPitch + mod(DEGREE_SEMIS[d]); });
+    const bassDeg = inversionDegrees(typeId)[inversion || 0] || '1';
+    const bassSemi = DEGREE_SEMIS[bassDeg];
+    const bassPitch = low + mod(root + bassSemi - low);
+    return type.tones.map(function (d) { return bassPitch + mod(DEGREE_SEMIS[d] - bassSemi); })
+      .sort(function (a, b) { return a - b; });
+  }
+
+  // Notas que se pueden omitir al tocarlo (las mismas que acepta identify).
+  function omittable(type) {
+    if (type.optional) return type.optional;
+    return type.tones.length >= 4 && type.tones.indexOf('5') >= 0 ? ['5'] : [];
+  }
+
+  // ¿Tiene versión "shell" (sin las notas omitibles: 1-3-7 en un maj7)?
+  // Solo si así se sigue leyendo como el mismo acorde (C E A sería Am/C, no C6).
+  function hasShell(typeId) {
+    const type = typeById(typeId);
+    const opt = omittable(type);
+    if (!opt.length) return false;
+    const pcs = type.tones.filter(function (d) { return opt.indexOf(d) < 0; }).map(function (d) { return DEGREE_SEMIS[d] % 12; });
+    return identify(pcs, 0).exact.some(function (x) { return x.root === 0 && x.typeId === typeId; });
+  }
+
+  // Posiciones del acorde a lo largo del mástil, como se suelen tocar: una por cada
+  // tónica en las cuerdas graves (6ª, 5ª y 4ª en guitarra), con la forma más cómoda
+  // que la tenga en el bajo. Reglas de "tocable": una nota por cuerda, a lo sumo un
+  // hueco entre cuerdas, 4 trastes de abertura, 4 dedos (los del traste más bajo
+  // pueden ir con cejilla) y cuerdas al aire solo cerca de la cejuela.
+  // `shell`: solo las notas esenciales (sin quinta; en 11 y 13 sin novena), una vez cada una.
+  // Devuelve [{frets: [traste o null por cuerda], string, fret}] ordenado por traste.
+  function positions(root, typeId, open, frets, shell) {
+    const type = typeById(typeId);
+    const opt = omittable(type);
+    if (shell && !hasShell(typeId)) return [];
+    const pcOf = function (d) { return mod(root + DEGREE_SEMIS[d]); };
+    const allPcs = type.tones.map(pcOf);
+    const required = type.tones.filter(function (d) { return opt.indexOf(d) < 0; }).map(pcOf);
+    const usable = shell ? required : allPcs;
+    const n = open.length;
+    const anchorLimit = Math.max(1, Math.min(3, n - 2));
+    const minNotes = shell ? required.length : Math.min(3, required.length);
+    const best = {};
+    const cur = new Array(n).fill(null);
+
+    function evaluate() {
+      const played = [];
+      cur.forEach(function (f, s) { if (f !== null) played.push({ s: s, f: f, p: open[s] + f }); });
+      if (played.length < minNotes) return;
+      if (shell && played.length !== required.length) return;
+      let bass = played[0];
+      played.forEach(function (x) { if (x.p < bass.p) bass = x; });
+      if (mod(bass.p) !== root || bass.s >= anchorLimit) return;
+      const have = [];
+      played.forEach(function (x) { if (have.indexOf(mod(x.p)) < 0) have.push(mod(x.p)); });
+      if (!required.every(function (p) { return have.indexOf(p) >= 0; })) return;
+      if (shell && have.length !== played.length) return;
+      const first = played[0].s;
+      const last = played[played.length - 1].s;
+      let gaps = 0;
+      for (let s = first; s <= last; s++) if (cur[s] === null) gaps++;
+      if (gaps > 1) return;
+      const fretted = played.filter(function (x) { return x.f > 0; });
+      const lo = fretted.length ? Math.min.apply(null, fretted.map(function (x) { return x.f; })) : 0;
+      const hi = fretted.length ? Math.max.apply(null, fretted.map(function (x) { return x.f; })) : 0;
+      const opens = played.length - fretted.length;
+      // Dos notas en el traste más bajo con una cuerda al aire en el medio: la
+      // cejilla apagaría esa cuerda (x-1-0-3-3-1 no se toca así).
+      const atLo = fretted.filter(function (x) { return x.f === lo; });
+      if (atLo.length >= 2) {
+        const a = atLo[0].s;
+        const b = atLo[atLo.length - 1].s;
+        if (played.some(function (x) { return x.f === 0 && x.s > a && x.s < b; })) return;
+      }
+      const fingers = fretted.length - atLo.length + (atLo.length ? 1 : 0);
+      if (fingers > 4) return;
+      const score = played.length * 10 + (have.length === allPcs.length ? 6 : 0) - gaps * 12 - (hi - lo) * 3 +
+        (last >= n - 2 ? 4 : 0) + (hi <= 4 ? 2 * opens : 0);
+      const key = bass.s + ':' + bass.f;
+      if (best[key] && score <= best[key].score) return;
+      // Sin quinta puede leerse como otro acorde (C E A es Am/C, no C6): descartarla.
+      if (have.length < allPcs.length) {
+        const r = identify(played.map(function (x) { return x.p; }), mod(bass.p));
+        if (!r.exact.some(function (x) { return x.root === root && x.typeId === typeId; })) return;
+      }
+      {
+        best[key] = { frets: cur.slice(), string: bass.s, fret: bass.f, score: score };
+      }
+    }
+
+    // lo/hi: trastes pisados mínimo y máximo hasta ahora (para podar temprano).
+    function rec(s, lo, hi, anyOpen) {
+      if (s === n) { evaluate(); return; }
+      cur[s] = null;
+      rec(s + 1, lo, hi, anyOpen);
+      for (let f = 0; f <= frets; f++) {
+        if (usable.indexOf(mod(open[s] + f)) < 0) continue;
+        const nlo = f > 0 ? Math.min(lo, f) : lo;
+        const nhi = f > 0 ? Math.max(hi, f) : hi;
+        if (nhi - nlo > 3) continue;
+        if ((anyOpen || f === 0) && nhi > 4) continue;
+        cur[s] = f;
+        rec(s + 1, nlo, nhi, anyOpen || f === 0);
+      }
+      cur[s] = null;
+    }
+    rec(0, Infinity, -Infinity, false);
+
+    return Object.keys(best).map(function (k) { return best[k]; })
+      .sort(function (a, b) { return a.fret - b.fret || a.string - b.string; })
+      .map(function (v) { return { frets: v.frets, string: v.string, fret: v.fret }; });
   }
 
   // Qué escala tocar sobre un acorde. Con tonalidad (`key`, mayor) y si el acorde
@@ -379,7 +495,8 @@
 
   return {
     NAMES: NAMES, DEGREE_NAMES: DEGREE_NAMES, INTERVAL_NAMES: INTERVAL_NAMES, TYPES: TYPES, FAMILIES: FAMILIES,
-    voicing: voicing, pianoPitches: pianoPitches,
+    voicing: voicing, pianoPitches: pianoPitches, inversionDegrees: inversionDegrees,
+    positions: positions, hasShell: hasShell,
     identify: identify, openPitches: openPitches,
     typeById: typeById, chordInfo: chordInfo, chordPitches: chordPitches, chordScale: chordScale,
   };

@@ -495,6 +495,12 @@ button.primary:hover { filter: brightness(1.08); background: var(--accent); }
   #view-chords .panels > .panel { grid-column: 1; align-self: start; }
   #view-chords .panels > .dict-panel { grid-column: 2; grid-row: 1 / span 2; }
 }
+.dict-pos { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; margin-bottom: .9rem; padding-bottom: .9rem; border-bottom: 1px dashed var(--border); }
+.dict-pos .seg { margin-top: 0; }
+.dict-pos-label { color: var(--muted); font-size: .88rem; }
+.dict-pos-text { flex: 1 1 12rem; text-align: center; font-size: .9rem; }
+.pos-arrow { padding: .45rem .8rem; }
+.pos-arrow:disabled { opacity: .35; cursor: not-allowed; }
 .dict-family { margin: .8rem 0 0; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
 .dict-types { margin-top: .35rem; }
 .dict-types .key-btn:disabled { opacity: .45; cursor: not-allowed; }

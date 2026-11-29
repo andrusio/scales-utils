@@ -241,3 +241,64 @@ test('cada acorde del diccionario tiene forma en el piano y se lee de vuelta', (
     }
   }
 });
+
+// ---- Posiciones en el mástil e inversiones en el piano ----
+
+const STD = K.openPitches(['E', 'A', 'D', 'G', 'B', 'E']);
+const shape = (v) => v.frets.map((f) => (f === null ? 'x' : f)).join('-');
+const pitchesOf = (v, open) => v.frets.map((f, s) => (f === null ? null : open[s] + f)).filter((p) => p !== null);
+
+test('cada tipo tiene posiciones (y shells si corresponde) que se leen de vuelta', () => {
+  for (const type of K.TYPES) {
+    for (let root = 0; root < 12; root++) {
+      for (const shell of [false, true]) {
+        if (shell && !K.hasShell(type.id)) continue;
+        const ps = K.positions(root, type.id, STD, 15, shell);
+        assert.ok(ps.length > 0, `${K.NAMES[root]} ${type.id}${shell ? ' shell' : ''} sin posiciones`);
+        for (const v of ps) {
+          assert.ok(readsBack(pitchesOf(v, STD), root, type.id), `${K.NAMES[root]} ${type.id} ${shape(v)}`);
+          assert.equal(v.frets[v.string], v.fret);
+        }
+      }
+    }
+  }
+});
+
+test('posiciones habituales: acordes abiertos, cejillas y shells', () => {
+  const shapes = (root, type, shell) => K.positions(pc(root), type, STD, 15, shell).map(shape);
+  assert.ok(shapes('C', 'maj').includes('x-3-2-0-1-0'));
+  assert.ok(shapes('C', 'maj').includes('8-10-10-9-8-8'));
+  assert.ok(shapes('A#', 'maj').includes('x-1-3-3-3-1'));
+  assert.ok(!shapes('A#', 'maj').includes('x-1-0-3-3-1'));
+  assert.ok(shapes('E', 'maj7').includes('x-7-9-8-9-7'));
+  assert.ok(shapes('E', 'maj7', true).includes('x-7-6-8-x-x'));
+  assert.ok(shapes('G', '7').includes('3-2-0-0-0-1'));
+  // Ordenadas a lo largo del mástil.
+  const frets = K.positions(pc('C'), 'maj', STD, 15, false).map((v) => v.fret);
+  assert.deepEqual(frets, [...frets].sort((a, b) => a - b));
+});
+
+test('las tríadas no tienen shell; las cuatriadas sí', () => {
+  assert.equal(K.hasShell('maj'), false);
+  assert.equal(K.hasShell('maj7'), true);
+  assert.deepEqual(K.positions(0, 'maj', STD, 15, true), []);
+});
+
+test('inversiones en el piano: el grado elegido va en el bajo', () => {
+  for (const type of K.TYPES) {
+    const degs = K.inversionDegrees(type.id);
+    for (let root = 0; root < 12; root++) {
+      degs.forEach((d, inv) => {
+        const p = K.pianoPitches(root, type.id, 48, inv);
+        assert.ok(Math.min(...p) >= 48 && Math.max(...p) <= 72);
+        const bass = Math.min(...p) % 12;
+        const r = K.identify(p, bass);
+        const reading = r.exact.find((x) => x.root === root && x.typeId === type.id);
+        assert.ok(reading, `${K.NAMES[root]} ${type.id} inv ${inv}`);
+        assert.equal(reading.tones.find((t) => t.pc === bass).degree, d);
+      });
+    }
+  }
+  assert.deepEqual(K.inversionDegrees('9'), ['1', '3', '5', 'b7']);
+  assert.deepEqual(K.pianoPitches(pc('C'), 'maj', 48, 1).map((p) => K.NAMES[p % 12]), ['E', 'G', 'C']);
+});
