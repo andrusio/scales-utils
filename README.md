@@ -43,9 +43,13 @@ Pestaña de inicio de la versión web (también se abre con `index.html#circulo`
 
 ### Práctica
 
-Ejercicios con puntaje: **intervalos** y **tipos de acorde** de oído, **grados** de un acorde en una tonalidad, **modos** (qué escala mayor tocar para un modo dado) y **armar acordes** en el instrumento (incluidas inversiones). Cada respuesta trae su explicación.
+Tiene dos secciones.
 
-Los tests de la lógica (`src/scales.js`, `src/circle.js`, `src/chords.js`, `src/spelling.js` y `src/practice.js`) se ejecutan con Node 18+:
+**Teoría y oído**: ejercicios con puntaje: **intervalos** y **tipos de acorde** de oído, **grados** de un acorde en una tonalidad, **modos** (qué escala mayor tocar para un modo dado) y **armar acordes** en el instrumento (incluidas inversiones). Cada respuesta trae su explicación.
+
+**Diccionario de acordes** (también se abre con `index.html#practica?sec=acordes`): todas las posiciones de una lista juntas, para guitarra en afinación estándar. La primera lista son los **shell voicings** de jazz (maj7, 7, m7, °7 y 6), cada uno con la tónica en 6ª y en 5ª cuerda y sus grados. Se puede elegir la tónica. Al tocar otro traste la nota de esa cuerda se mueve (tocar la marcada la quita) y aparece el nombre del acorde que queda; el botón ↺ vuelve a la posición original. Las listas se definen en `src/shapes.js`.
+
+Los tests de la lógica (`src/scales.js`, `src/circle.js`, `src/chords.js`, `src/spelling.js`, `src/shapes.js` y `src/practice.js`) se ejecutan con Node 18+:
 
 ```bash
 node --test tests/*.test.js

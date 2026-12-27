@@ -8,16 +8,18 @@
 
   // Dibuja un mástil en `container`: una fila por cuerda (aguda arriba) y una
   // columna por traste (0 = al aire), más la fila de números y marcas.
+  // Con `config.from` se dibuja solo un tramo, desde ese traste.
   // `cellClass(stringIndex, fret, note)` devuelve clases extra para cada casilla y
   // `labelFn(stringIndex, fret, note)` (opcional) el texto a mostrar en ella.
   function render(container, config, cellClass, labelFn) {
     container.className = 'fretboard';
     container.innerHTML = '';
+    const from = config.from || 0;
     const rows = Core.renderOrder(config.tuning);
     for (const row of rows) {
       const rowEl = document.createElement('div');
       rowEl.className = 'string-row';
-      for (let fret = 0; fret <= config.frets; fret++) {
+      for (let fret = from; fret <= config.frets; fret++) {
         const note = Core.noteAtPosition(config.tuning, row.tuningIndex, fret);
         const extra = cellClass ? cellClass(row.tuningIndex, fret, note) : '';
         const cell = document.createElement('div');
@@ -36,7 +38,7 @@
 
     const markers = document.createElement('div');
     markers.className = 'fret-markers';
-    for (let fret = 0; fret <= config.frets; fret++) {
+    for (let fret = from; fret <= config.frets; fret++) {
       const m = document.createElement('div');
       const dots = FRET_DOTS[fret % 12 === 0 && fret > 0 ? 12 : fret] || 0;
       m.className = 'fret-marker' + (dots ? ' has-dot' : '');

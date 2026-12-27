@@ -186,6 +186,7 @@
   // Identifica el acorde formado por las notas `pcs` (números 0-11), con `bassPc`
   // como nota más grave. Devuelve null si no hay notas.
   //  - exact: lecturas cuyas notas coinciden exactamente (la primera es la sugerida).
+  //  - all: todas las exactas, también las que omiten notas aunque haya completas.
   //  - partial: si no hay exactas, acordes a los que les falta una sola nota.
   //  - interval: con dos notas, el intervalo desde el bajo.
   function identify(pcs, bassPc) {
@@ -231,6 +232,7 @@
       bass: bass,
       interval: notes.length === 2 ? INTERVAL_NAMES[mod(notes[1] - notes[0])] : null,
       exact: readings,
+      all: exact,
       partial: exact.length ? [] : partial.slice(0, 5),
     };
   }

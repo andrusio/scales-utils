@@ -8,7 +8,7 @@
     scales:   { hashes: ['#escalas'],     app: 'scalesApp',   subtitle: 'Tocá notas en el instrumento para ver qué escalas las contienen, o elegí una escala para verla.' },
     chords:   { hashes: ['#acordes'],     app: 'chordsApp',   subtitle: 'Tocá notas en el instrumento para ver qué acorde forman y de qué intervalos está hecho.' },
     circle:   { hashes: ['', '#circulo'], app: 'circleApp',   subtitle: 'Elegí una nota o cargá los acordes de una canción para ver el círculo y los modos.' },
-    practice: { hashes: ['#practica'],    app: 'practiceApp', subtitle: 'Ejercicios cortos para entrenar el oído y la teoría.' },
+    practice: { hashes: ['#practica'],    app: 'practiceApp', subtitle: 'Ejercicios para entrenar el oído y la teoría, y un diccionario de posiciones de acordes.' },
   };
 
   const subtitleEl = document.getElementById('subtitle');

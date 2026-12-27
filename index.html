@@ -159,7 +159,11 @@
   </main>
 
   <main id="view-practice" role="tabpanel" aria-labelledby="tab-practice" hidden>
-    <section class="panel practice">
+    <div id="practice-sections" class="seg practice-sections" role="group" aria-label="Sección de práctica">
+      <button type="button" data-section="ejercicios" aria-pressed="true">Teoría y oído</button>
+      <button type="button" data-section="acordes" aria-pressed="false">Diccionario de acordes</button>
+    </div>
+    <section id="practice-ejercicios" class="panel practice">
       <div id="ex-select" class="seg wrap" role="group" aria-label="Tipo de ejercicio"></div>
       <p id="ex-score" class="ex-score" aria-live="polite"></p>
       <p id="ex-prompt" class="ex-prompt"></p>
@@ -173,11 +177,21 @@
         <button type="button" id="ex-next">Siguiente</button>
       </div>
     </section>
+    <section id="practice-acordes" class="panel shape-dict" hidden>
+      <div class="viewer-row">
+        <h2>Diccionario de acordes</h2>
+        <label for="dict-root">Tónica</label>
+        <select id="dict-root"></select>
+      </div>
+      <p class="view-hint">Guitarra en afinación estándar. Tocá otro traste para mover una nota y ver qué acorde queda.</p>
+      <div id="dict-lists"></div>
+    </section>
   </main>
 
   <script src="src/spelling.js"></script>
   <script src="src/scales.js"></script>
   <script src="src/chords.js"></script>
+  <script src="src/shapes.js"></script>
   <script src="src/circle.js"></script>
   <script src="src/practice.js"></script>
   <script src="src/fretboard.js"></script>
@@ -186,6 +200,7 @@
   <script src="src/app.js"></script>
   <script src="src/circle-app.js"></script>
   <script src="src/chords-app.js"></script>
+  <script src="src/dict-app.js"></script>
   <script src="src/practice-app.js"></script>
   <script src="src/tabs.js"></script>
 </body>

@@ -169,7 +169,32 @@
     if (state.type === 'build') { state.positions.clear(); renderBoard(); }
   });
 
+  // ---- Secciones: ejercicios y diccionario de acordes ----
+  const sectionBtns = Array.prototype.slice.call(document.querySelectorAll('#practice-sections [data-section]'));
+  let section = 'ejercicios';
+
+  // La sección queda en el link (#practica?sec=acordes) para poder volver a ella.
+  function syncHash() {
+    history.replaceState(null, '', '#practica' + (section === 'ejercicios' ? '' : '?sec=' + section));
+  }
+
+  function showSection(next) {
+    section = next;
+    sectionBtns.forEach(function (b) {
+      const active = b.dataset.section === next;
+      b.setAttribute('aria-pressed', String(active));
+      document.getElementById('practice-' + b.dataset.section).hidden = !active;
+    });
+    syncHash();
+  }
+
+  sectionBtns.forEach(function (b) {
+    b.addEventListener('click', function () { showSection(b.dataset.section); });
+  });
+
   function applyParams(params) {
+    const sec = params.get('sec');
+    if (sectionBtns.some(function (b) { return b.dataset.section === sec; })) showSection(sec);
     const ej = params.get('ej');
     if (P.EXERCISES.some(function (x) { return x.id === ej; })) {
       state.type = ej;
@@ -181,5 +206,10 @@
   renderSelect();
   nextQuestion(false);
 
-  window.practiceApp = { state: state, applyParams: applyParams, render: function () { if (state.type === 'build') renderBoard(); } };
+  function render() {
+    syncHash();
+    if (state.type === 'build') renderBoard();
+  }
+
+  window.practiceApp = { state: state, applyParams: applyParams, render: render };
 })();
