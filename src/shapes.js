@@ -7,6 +7,7 @@
   // Diccionario de posiciones: formas fijas de guitarra (afinación estándar) que se
   // corren por el mástil. Cada forma da, de la 6ª cuerda a la 1ª, el traste relativo
   // al de la tónica (null = la cuerda no suena); `string` es la cuerda de la tónica.
+  // `shapes` son las posiciones principales y `variants` (opcional) las secundarias.
   const TUNING = ['E', 'A', 'D', 'G', 'B', 'E'];
   const OPEN = Chords.openPitches(TUNING);
   const X = null;
@@ -17,11 +18,34 @@
       name: 'Shell voicings',
       hint: 'Los acordes de jazz reducidos a lo esencial: tónica, tercera y séptima (o sexta).',
       chords: [
-        { typeId: 'maj7', shapes: [{ string: 0, frets: [0, X, 1, 1, X, X] },  { string: 1, frets: [X, 0, -1, 1, X, X] }] },
-        { typeId: '7',    shapes: [{ string: 0, frets: [0, X, 0, 1, X, X] },  { string: 1, frets: [X, 0, -1, 0, X, X] }] },
-        { typeId: 'm7',   shapes: [{ string: 0, frets: [0, X, 0, 0, X, X] },  { string: 1, frets: [X, 0, -2, 0, X, X] }] },
-        { typeId: 'dim7', shapes: [{ string: 0, frets: [0, X, -1, 0, X, X] }, { string: 1, frets: [X, 0, -2, -1, X, X] }] },
-        { typeId: '6',    shapes: [{ string: 0, frets: [0, X, -1, 1, X, X] }, { string: 1, frets: [X, 0, -1, -1, X, X] }] },
+        {
+          typeId: 'maj7',
+          shapes: [{ string: 0, frets: [0, X, 1, 1, X, X] }, { string: 1, frets: [X, 0, -1, 1, X, X] }],
+          variants: [{ string: 0, frets: [0, -1, 1, X, X, X] }, { string: 1, frets: [X, 0, X, 1, 2, X] }],
+        },
+        {
+          typeId: '7',
+          shapes: [{ string: 0, frets: [0, X, 0, 1, X, X] }, { string: 1, frets: [X, 0, -1, 0, X, X] }],
+          variants: [{ string: 0, frets: [0, -1, 0, X, X, X] }, { string: 1, frets: [X, 0, X, 0, 2, X] }],
+        },
+        {
+          typeId: 'm7',
+          shapes: [{ string: 0, frets: [0, X, 0, 0, X, X] }, { string: 1, frets: [X, 0, -2, 0, X, X] }],
+          variants: [{ string: 0, frets: [0, -2, 0, X, X, X] }, { string: 1, frets: [X, 0, X, 0, 1, X] }],
+        },
+        {
+          typeId: 'mmaj7',
+          shapes: [{ string: 0, frets: [0, X, 1, 0, X, X] }, { string: 1, frets: [X, 0, -2, 1, X, X] }],
+          variants: [{ string: 0, frets: [0, -2, 1, X, X, X] }, { string: 1, frets: [X, 0, X, 1, 1, X] }],
+        },
+        {
+          typeId: 'dim7',
+          shapes: [{ string: 0, frets: [0, X, -1, 0, X, X] }, { string: 1, frets: [X, 0, -2, -1, X, X] }],
+        },
+        {
+          typeId: '6',
+          shapes: [{ string: 0, frets: [0, X, -1, 1, X, X] }, { string: 1, frets: [X, 0, -1, -1, X, X] }],
+        },
       ],
     },
   ];

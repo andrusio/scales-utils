@@ -104,6 +104,12 @@
     return box;
   }
 
+  function pairOf(typeId, shapes) {
+    const pair = make('div', 'shape-pair');
+    shapes.forEach(function (shape) { pair.appendChild(diagram(typeId, shape)); });
+    return pair;
+  }
+
   function render() {
     el.lists.innerHTML = '';
     Shapes.LISTS.forEach(function (list) {
@@ -117,9 +123,14 @@
         const title = make('h4', '', type.suffix);
         title.appendChild(make('small', '', type.name));
         card.appendChild(title);
-        const pair = make('div', 'shape-pair');
-        chord.shapes.forEach(function (shape) { pair.appendChild(diagram(chord.typeId, shape)); });
-        card.appendChild(pair);
+        card.appendChild(pairOf(chord.typeId, chord.shapes));
+        if (chord.variants) {
+          // Secundarias: atenuadas para que la vista vaya a las principales.
+          const extra = make('div', 'shape-variants');
+          extra.appendChild(make('p', 'shape-variants-title', 'Variantes'));
+          extra.appendChild(pairOf(chord.typeId, chord.variants));
+          card.appendChild(extra);
+        }
         grid.appendChild(card);
       });
       section.appendChild(grid);

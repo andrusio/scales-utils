@@ -9,12 +9,12 @@ const shell = Shapes.LISTS.find((l) => l.id === 'shell');
 const names = (frets) => Shapes.read(frets).readings.map((r) => r.label);
 
 test('cada shell tiene la tónica, la tercera y la séptima o sexta en sus cuerdas', () => {
-  const degrees = { maj7: [0, 4, 11], '7': [0, 4, 10], m7: [0, 3, 10], dim7: [0, 3, 9], '6': [0, 4, 9] };
-  assert.deepEqual(shell.chords.map((c) => c.typeId), Object.keys(degrees).sort((a, b) =>
-    ['maj7', '7', 'm7', 'dim7', '6'].indexOf(a) - ['maj7', '7', 'm7', 'dim7', '6'].indexOf(b)));
+  const degrees = { maj7: [0, 4, 11], '7': [0, 4, 10], m7: [0, 3, 10], mmaj7: [0, 3, 11], dim7: [0, 3, 9], '6': [0, 4, 9] };
+  assert.deepEqual(shell.chords.map((c) => c.typeId), ['maj7', '7', 'm7', 'mmaj7', 'dim7', '6']);
   for (const chord of shell.chords) {
     assert.deepEqual(chord.shapes.map((s) => s.string), [0, 1]);
-    for (const shape of chord.shapes) {
+    if (chord.variants) assert.deepEqual(chord.variants.map((s) => s.string), [0, 1]);
+    for (const shape of chord.shapes.concat(chord.variants || [])) {
       for (let root = 0; root < 12; root++) {
         const p = Shapes.place(shape, root);
         const got = [];
