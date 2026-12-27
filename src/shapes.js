@@ -41,10 +41,12 @@
         {
           typeId: 'dim7',
           shapes: [{ string: 0, frets: [0, X, -1, 0, X, X] }, { string: 1, frets: [X, 0, -2, -1, X, X] }],
+          variants: [{ string: 0, frets: [0, -2, -1, X, X, X] }, { string: 1, frets: [X, 0, X, -1, 1, X] }],
         },
         {
           typeId: '6',
           shapes: [{ string: 0, frets: [0, X, -1, 1, X, X] }, { string: 1, frets: [X, 0, -1, -1, X, X] }],
+          variants: [{ string: 0, frets: [0, -1, -1, X, X, X] }, { string: 1, frets: [X, 0, X, -1, 2, X] }],
         },
       ],
     },

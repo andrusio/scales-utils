@@ -13,8 +13,8 @@ test('cada shell tiene la tónica, la tercera y la séptima o sexta en sus cuerd
   assert.deepEqual(shell.chords.map((c) => c.typeId), ['maj7', '7', 'm7', 'mmaj7', 'dim7', '6']);
   for (const chord of shell.chords) {
     assert.deepEqual(chord.shapes.map((s) => s.string), [0, 1]);
-    if (chord.variants) assert.deepEqual(chord.variants.map((s) => s.string), [0, 1]);
-    for (const shape of chord.shapes.concat(chord.variants || [])) {
+    assert.deepEqual(chord.variants.map((s) => s.string), [0, 1]);
+    for (const shape of chord.shapes.concat(chord.variants)) {
       for (let root = 0; root < 12; root++) {
         const p = Shapes.place(shape, root);
         const got = [];
