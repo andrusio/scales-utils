@@ -185,6 +185,7 @@
       b.setAttribute('aria-pressed', String(active));
       document.getElementById('practice-' + b.dataset.section).hidden = !active;
     });
+    document.getElementById('dict-tools').hidden = next !== 'acordes';
     syncHash();
   }
 

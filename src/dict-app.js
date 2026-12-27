@@ -14,6 +14,7 @@
   };
 
   let root = 0;
+  const open = new Set(); // tipos con las variantes desplegadas
 
   function mod(n) { return ((n % 12) + 12) % 12; }
 
@@ -44,13 +45,16 @@
     const foot = make('div', 'shape-foot');
     const name = make('span', 'shape-name');
     name.setAttribute('aria-live', 'polite');
+    const alt = make('span', 'shape-alt');
     const play = make('button', 'mini-btn', '▶');
     play.type = 'button';
     play.setAttribute('aria-label', 'Escuchar');
-    foot.appendChild(name);
+    const names = make('div', 'shape-names');
+    names.appendChild(name);
+    names.appendChild(alt);
+    foot.appendChild(names);
     foot.appendChild(play);
-    const alt = make('div', 'shape-alt');
-    [head, board, foot, alt].forEach(function (x) { box.appendChild(x); });
+    [head, board, foot].forEach(function (x) { box.appendChild(x); });
 
     function draw() {
       const changed = frets.join() !== placed.frets.join();
@@ -81,6 +85,7 @@
         : r.interval || (r.notes.length === 1 ? 'Una sola nota' : 'Acorde no reconocido');
       const others = r ? r.readings.slice(1, 3).map(function (x) { return x.label; }) : [];
       alt.textContent = others.length ? 'o ' + others.join(', ') : '';
+      alt.title = alt.textContent;
     }
 
     board.addEventListener('click', function (e) {
@@ -110,6 +115,43 @@
     return pair;
   }
 
+  // Miniatura de una forma: solo el dibujo, sin textos ni clicks.
+  function thumb(shape) {
+    const placed = Shapes.place(shape, root);
+    const board = make('span');
+    window.Fretboard.render(board, { tuning: Shapes.TUNING, from: placed.from, frets: placed.to }, function (s, f) {
+      if (placed.frets[s] !== f) return '';
+      return 'selected' + (s === shape.string ? ' chord-root' : '');
+    });
+    board.classList.add('mini', 'thumb');
+    board.setAttribute('aria-hidden', 'true');
+    return board;
+  }
+
+  // Variantes: una tira atenuada con miniaturas, para que la vista vaya a las
+  // principales; al tocarla se despliegan los diagramas completos.
+  function variants(chord) {
+    const box = make('div', 'shape-variants');
+    const strip = make('button', 'variants-strip');
+    strip.type = 'button';
+    strip.appendChild(make('span', 'variants-label', 'Variantes'));
+    chord.variants.forEach(function (shape) { strip.appendChild(thumb(shape)); });
+    const pair = pairOf(chord.typeId, chord.variants);
+    function sync() {
+      const isOpen = open.has(chord.typeId);
+      strip.setAttribute('aria-expanded', String(isOpen));
+      pair.hidden = !isOpen;
+    }
+    strip.addEventListener('click', function () {
+      if (!open.delete(chord.typeId)) open.add(chord.typeId);
+      sync();
+    });
+    box.appendChild(strip);
+    box.appendChild(pair);
+    sync();
+    return box;
+  }
+
   function render() {
     el.lists.innerHTML = '';
     Shapes.LISTS.forEach(function (list) {
@@ -125,11 +167,7 @@
         card.appendChild(title);
         card.appendChild(pairOf(chord.typeId, chord.shapes));
         if (chord.variants) {
-          // Secundarias: atenuadas para que la vista vaya a las principales.
-          const extra = make('div', 'shape-variants');
-          extra.appendChild(make('p', 'shape-variants-title', 'Variantes'));
-          extra.appendChild(pairOf(chord.typeId, chord.variants));
-          card.appendChild(extra);
+          card.appendChild(variants(chord));
         }
         grid.appendChild(card);
       });
