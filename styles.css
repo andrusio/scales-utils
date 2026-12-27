@@ -911,6 +911,20 @@ body:has(#view-practice:not([hidden]) #practice-acordes:not([hidden])) .subtitle
   line-height: 1;
 }
 .fretboard.mini .string-row.muted .note::before { opacity: .45; }
+/* Diagramas que incluyen las cuerdas al aire: la × va en esa columna. */
+.fretboard.mini.from-open { padding-left: .3rem; }
+.fretboard.mini.from-open .note:first-child { border-left: 0; border-right-width: 5px; margin-right: 0; }
+.fretboard.mini.from-open .fret-marker:first-child { margin-right: 0; }
+.fretboard.mini.from-open .string-row.muted::before { left: .4rem; z-index: 1; pointer-events: none; }
+.dict-root-box { display: inline-flex; align-items: center; gap: .5rem; }
+.shape-group { margin: .8rem 0 .3rem; font-size: 1rem; color: var(--accent); }
+.fixed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr)); gap: .5rem .6rem; }
+.fixed-card { min-width: 0; }
+.fixed-card .shape-pair { grid-template-columns: 1fr; }
+.fixed-card .variants-strip { grid-template-columns: auto minmax(0, 1fr); margin-top: 0; }
+.fixed-card .shape-variants { margin-top: .2rem; }
+.shape-title { font-size: 1.05rem; font-weight: 700; color: var(--text); }
+.shape-title small { font-size: .75rem; font-weight: 400; color: var(--muted); }
 .fretboard.thumb { padding: .1rem .3rem; border-radius: 6px; pointer-events: none; }
 .fretboard.thumb .note { height: .36rem; border-right-width: 1px; }
 .fretboard.thumb .note:first-child { border-left-width: 1px; }

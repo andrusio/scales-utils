@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const Shapes = require('../src/shapes.js');
 const K = require('../src/chords.js');
 
-const OPEN = K.openPitches(Shapes.TUNING);
+const OPEN = Shapes.GUITAR.open;
 const mod = (n) => ((n % 12) + 12) % 12;
 const shell = Shapes.LISTS.find((l) => l.id === 'shell');
 const names = (frets) => Shapes.read(frets).readings.map((r) => r.label);
@@ -51,4 +51,31 @@ test('casos sin acorde', () => {
   const two = Shapes.read([X, 3, 2, X, X, X]);
   assert.equal(two.interval, 'Tercera mayor');
   assert.equal(two.readings.length, 0);
+});
+
+test('cada acorde de ronroco tiene exactamente las notas de su nombre', () => {
+  const { tuning, open } = Shapes.RONROCO;
+  assert.deepEqual(open.map((p) => K.NAMES[mod(p)]), tuning);
+  const list = Shapes.LISTS.find((l) => l.id === 'ronroco');
+  assert.deepEqual(list.groups.map((g) => g.chords.length), [12, 12, 7, 7, 7]);
+  for (const chord of list.groups.flatMap((g) => g.chords)) {
+    const want = K.chordInfo(chord.root, chord.typeId).tones.map((t) => t.pc).sort((a, b) => a - b);
+    [chord.frets].concat(chord.variants || []).forEach((frets, i) => {
+      const label = K.NAMES[chord.root] + chord.typeId + ' ' + frets;
+      assert.equal(frets.length, 5);
+      const got = [...new Set(frets.flatMap((f, s) => (f === null ? [] : [mod(open[s] + f)])))].sort((a, b) => a - b);
+      // El C7 más cómodo va sin quinta; la forma completa está como variante.
+      const noFifth = i === 0 && chord.root === 0 && chord.typeId === '7';
+      assert.deepEqual(got, noFifth ? [0, 4, 10] : want, label);
+      const r = Shapes.read(frets, Shapes.RONROCO, chord.root).readings[0];
+      assert.deepEqual([r.root, r.typeId], [chord.root, chord.typeId], label);
+      const w = Shapes.frame(frets);
+      frets.forEach((f) => assert.ok(f === null || (f >= w.from && f <= w.to), label));
+    });
+  }
+});
+
+test('en el ronroco los nombres no llevan bajo', () => {
+  assert.equal(Shapes.read([2, 0, 1, 0, 1], Shapes.RONROCO, 0).labels[0], 'C');
+  assert.equal(Shapes.read([0, 0, 0, 0, 0], Shapes.RONROCO, 7).labels[0], 'G6');
 });

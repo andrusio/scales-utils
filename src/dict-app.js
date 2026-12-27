@@ -10,11 +10,14 @@
 
   const el = {
     root: document.getElementById('dict-root'),
+    rootBox: document.getElementById('dict-root-box'),
+    select: document.getElementById('dict-select'),
     lists: document.getElementById('dict-lists'),
   };
 
-  let root = 0;
-  const open = new Set(); // tipos con las variantes desplegadas
+  let listId = Shapes.LISTS[0].id;
+  let root = 0; // tónica de las listas de formas que se corren
+  const open = new Set(); // acordes con las variantes desplegadas
 
   function mod(n) { return ((n % 12) + 12) % 12; }
 
@@ -26,15 +29,17 @@
   }
 
   // Un diagrama independiente: guarda sus trastes y se redibuja solo.
-  function diagram(typeId, shape) {
-    const placed = Shapes.place(shape, root);
-    const config = { tuning: Shapes.TUNING, from: placed.from, frets: placed.to };
-    const nth = (Shapes.TUNING.length - shape.string) + 'ª cuerda';
+  // `d`: {typeId, root, instrument, placed ({frets, from, to}), caption, notes}. Con
+  // `notes` muestra las notas del acorde mientras no se lo modifica, y no su nombre.
+  function diagram(d) {
+    const placed = d.placed;
+    const ins = d.instrument;
+    const config = { tuning: ins.tuning, from: placed.from, frets: placed.to };
     let frets = placed.frets.slice();
 
     const box = make('div', 'shape');
     const head = make('div', 'shape-head');
-    head.appendChild(make('span', '', 'Tónica en ' + nth));
+    head.appendChild(d.caption);
     const reset = make('button', 'shape-reset');
     reset.type = 'button';
     reset.title = 'Volver a la posición original';
@@ -58,8 +63,8 @@
 
     function draw() {
       const changed = frets.join() !== placed.frets.join();
-      const r = changed ? Shapes.read(frets) : null;
-      const reading = changed ? (r && r.readings[0]) || null : K.chordInfo(root, typeId);
+      const r = changed ? Shapes.read(frets, ins, d.root) : null;
+      const reading = changed ? (r && r.readings[0]) || null : K.chordInfo(d.root, d.typeId);
       const degrees = {};
       if (reading) reading.tones.forEach(function (t) { degrees[t.pc] = t.degree; });
 
@@ -71,7 +76,8 @@
       });
       board.classList.add('mini');
       board.classList.toggle('at-nut', placed.from === 1);
-      board.setAttribute('aria-label', 'Diagrama, tónica en ' + nth);
+      board.classList.toggle('from-open', placed.from === 0);
+      board.setAttribute('aria-label', 'Diagrama: ' + d.caption.textContent);
       board.querySelectorAll('.string-row').forEach(function (row) {
         row.classList.toggle('muted', frets[Number(row.firstChild.dataset.string)] === null);
       });
@@ -79,11 +85,14 @@
       box.classList.toggle('changed', changed);
       reset.hidden = !changed;
       play.disabled = changed && !r;
-      name.classList.toggle('no-chord', !reading);
-      name.textContent = reading ? reading.label
+      const sounding = frets.map(function (f, s) { return f === null ? null : mod(ins.open[s] + f); });
+      const asNotes = d.notes && !changed;
+      name.classList.toggle('no-chord', !reading || !!asNotes);
+      name.textContent = asNotes ? reading.tones.filter(function (t) { return sounding.indexOf(t.pc) >= 0; }).map(function (t) { return t.name; }).join(' ')
+        : reading ? (r ? r.labels[0] : reading.label)
         : !r ? 'Sin notas'
         : r.interval || (r.notes.length === 1 ? 'Una sola nota' : 'Acorde no reconocido');
-      const others = r ? r.readings.slice(1, 3).map(function (x) { return x.label; }) : [];
+      const others = r ? r.labels.slice(1, 3) : [];
       alt.textContent = others.length ? 'o ' + others.join(', ') : '';
       alt.title = alt.textContent;
     }
@@ -95,13 +104,13 @@
       const f = Number(cell.dataset.fret);
       // Una nota por cuerda: tocar otro traste la mueve; tocar la marcada la quita.
       frets[s] = frets[s] === f ? null : f;
-      if (frets[s] !== null) window.Sound.tap(window.Fretboard.midiAt(config, s, f));
+      if (frets[s] !== null) window.Sound.tap(ins.open[s] + f);
       draw();
     });
     reset.addEventListener('click', function () { frets = placed.frets.slice(); draw(); });
     play.addEventListener('click', function () {
       const midis = [];
-      frets.forEach(function (f, s) { if (f !== null) midis.push(window.Fretboard.midiAt(config, s, f)); });
+      frets.forEach(function (f, s) { if (f !== null) midis.push(ins.open[s] + f); });
       window.Sound.chord(midis, false);
     });
 
@@ -109,19 +118,39 @@
     return box;
   }
 
-  function pairOf(typeId, shapes) {
+  // Diagrama de una forma que se corre, con la tónica elegida.
+  function movable(list, typeId, shape) {
+    return {
+      typeId: typeId, root: root, instrument: list.instrument, placed: Shapes.place(shape, root),
+      caption: make('span', '', 'Tónica en ' + (list.instrument.tuning.length - shape.string) + 'ª cuerda'),
+    };
+  }
+
+  // Diagrama de un acorde fijo; el título es el nombre y su enarmónico (Db / C#).
+  function fixed(list, chord, frets) {
+    const info = K.chordInfo(chord.root, chord.typeId);
+    const caption = make('span', 'shape-title', info.label);
+    const alt = S.enharmonic(info.rootName);
+    if (alt) caption.appendChild(make('small', '', ' ' + alt + info.suffix));
+    return {
+      typeId: chord.typeId, root: chord.root, instrument: list.instrument,
+      placed: Shapes.frame(frets), caption: caption, notes: true,
+    };
+  }
+
+  function pairOf(diagrams) {
     const pair = make('div', 'shape-pair');
-    shapes.forEach(function (shape) { pair.appendChild(diagram(typeId, shape)); });
+    diagrams.forEach(function (d) { pair.appendChild(diagram(d)); });
     return pair;
   }
 
   // Miniatura de una forma: solo el dibujo, sin textos ni clicks.
-  function thumb(shape) {
-    const placed = Shapes.place(shape, root);
+  function thumb(d) {
+    const placed = d.placed;
     const board = make('span');
-    window.Fretboard.render(board, { tuning: Shapes.TUNING, from: placed.from, frets: placed.to }, function (s, f) {
+    window.Fretboard.render(board, { tuning: d.instrument.tuning, from: placed.from, frets: placed.to }, function (s, f, note) {
       if (placed.frets[s] !== f) return '';
-      return 'selected' + (s === shape.string ? ' chord-root' : '');
+      return 'selected' + (K.NAMES.indexOf(note) === d.root ? ' chord-root' : '');
     });
     board.classList.add('mini', 'thumb');
     board.setAttribute('aria-hidden', 'true');
@@ -130,20 +159,20 @@
 
   // Variantes: una tira atenuada con miniaturas, para que la vista vaya a las
   // principales; al tocarla se despliegan los diagramas completos.
-  function variants(chord) {
+  function variants(key, diagrams) {
     const box = make('div', 'shape-variants');
     const strip = make('button', 'variants-strip');
     strip.type = 'button';
-    strip.appendChild(make('span', 'variants-label', 'Variantes'));
-    chord.variants.forEach(function (shape) { strip.appendChild(thumb(shape)); });
-    const pair = pairOf(chord.typeId, chord.variants);
+    strip.appendChild(make('span', 'variants-label', diagrams.length > 1 ? 'Variantes' : 'Variante'));
+    diagrams.forEach(function (d) { strip.appendChild(thumb(d)); });
+    const pair = pairOf(diagrams);
     function sync() {
-      const isOpen = open.has(chord.typeId);
+      const isOpen = open.has(key);
       strip.setAttribute('aria-expanded', String(isOpen));
       pair.hidden = !isOpen;
     }
     strip.addEventListener('click', function () {
-      if (!open.delete(chord.typeId)) open.add(chord.typeId);
+      if (!open.delete(key)) open.add(key);
       sync();
     });
     box.appendChild(strip);
@@ -152,28 +181,63 @@
     return box;
   }
 
-  function render() {
-    el.lists.innerHTML = '';
-    Shapes.LISTS.forEach(function (list) {
-      const section = make('section', 'shape-list');
-      section.appendChild(make('h3', 'sub-head', list.name));
-      section.appendChild(make('p', 'view-hint', list.hint));
-      const grid = make('div', 'shape-grid');
-      list.chords.forEach(function (chord) {
-        const type = K.typeById(chord.typeId);
-        const card = make('article', 'shape-card');
-        const title = make('h4', '', type.suffix);
-        title.appendChild(make('small', '', type.name));
-        card.appendChild(title);
-        card.appendChild(pairOf(chord.typeId, chord.shapes));
-        if (chord.variants) {
-          card.appendChild(variants(chord));
-        }
+  // Lista de formas que se corren: una tarjeta por tipo de acorde.
+  function renderChords(section, list) {
+    const grid = make('div', 'shape-grid');
+    list.chords.forEach(function (chord) {
+      const type = K.typeById(chord.typeId);
+      const toDiagram = function (shape) { return movable(list, chord.typeId, shape); };
+      const card = make('article', 'shape-card');
+      const title = make('h4', '', type.suffix);
+      title.appendChild(make('small', '', type.name));
+      card.appendChild(title);
+      card.appendChild(pairOf(chord.shapes.map(toDiagram)));
+      if (chord.variants) card.appendChild(variants(list.id + chord.typeId, chord.variants.map(toDiagram)));
+      grid.appendChild(card);
+    });
+    section.appendChild(grid);
+  }
+
+  // Lista de acordes fijos: un diagrama por acorde, agrupados por tipo.
+  function renderGroups(section, list) {
+    list.groups.forEach(function (group) {
+      section.appendChild(make('h4', 'shape-group', group.name));
+      const grid = make('div', 'fixed-grid');
+      group.chords.forEach(function (chord) {
+        const toDiagram = function (frets) { return fixed(list, chord, frets); };
+        const card = make('article', 'fixed-card');
+        card.appendChild(diagram(toDiagram(chord.frets)));
+        if (chord.variants) card.appendChild(variants(list.id + chord.root + chord.typeId, chord.variants.map(toDiagram)));
         grid.appendChild(card);
       });
       section.appendChild(grid);
-      el.lists.appendChild(section);
     });
+  }
+
+  function render() {
+    const list = Shapes.LISTS.filter(function (l) { return l.id === listId; })[0];
+    el.select.innerHTML = '';
+    Shapes.LISTS.forEach(function (l) {
+      const b = make('button', '', l.tab);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(l.id === listId));
+      b.addEventListener('click', function () { setList(l.id); window.practiceApp.syncHash(); });
+      el.select.appendChild(b);
+    });
+    el.rootBox.hidden = !list.chords; // los acordes fijos ya tienen su tónica
+    el.lists.innerHTML = '';
+    const section = make('section', 'shape-list');
+    section.appendChild(make('h3', 'sub-head', list.name));
+    section.appendChild(make('p', 'view-hint', list.hint));
+    if (list.chords) renderChords(section, list);
+    else renderGroups(section, list);
+    el.lists.appendChild(section);
+  }
+
+  function setList(id) {
+    if (!Shapes.LISTS.some(function (l) { return l.id === id; })) return;
+    listId = id;
+    render();
   }
 
   K.NAMES.forEach(function (n, pc) {
@@ -183,4 +247,6 @@
   el.root.addEventListener('change', function () { root = mod(Number(el.root.value)); render(); });
 
   render();
+
+  window.dictApp = { setList: setList, getList: function () { return listId; } };
 })();

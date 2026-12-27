@@ -165,9 +165,11 @@
         <button type="button" data-section="acordes" aria-pressed="false">Diccionario de acordes</button>
       </div>
       <div id="dict-tools" class="dict-tools" hidden>
-        <label for="dict-root">Tónica</label>
-        <select id="dict-root"></select>
-        <span>Afinación estándar. Tocá otro traste para mover una nota.</span>
+        <div id="dict-select" class="seg" role="group" aria-label="Lista de acordes"></div>
+        <span id="dict-root-box" class="dict-root-box">
+          <label for="dict-root">Tónica</label>
+          <select id="dict-root"></select>
+        </span>
       </div>
     </div>
     <section id="practice-ejercicios" class="panel practice">

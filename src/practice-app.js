@@ -173,9 +173,10 @@
   const sectionBtns = Array.prototype.slice.call(document.querySelectorAll('#practice-sections [data-section]'));
   let section = 'ejercicios';
 
-  // La sección queda en el link (#practica?sec=acordes) para poder volver a ella.
+  // La sección y la lista quedan en el link (#practica?sec=acordes&lista=ronroco)
+  // para poder volver a ellas.
   function syncHash() {
-    history.replaceState(null, '', '#practica' + (section === 'ejercicios' ? '' : '?sec=' + section));
+    history.replaceState(null, '', '#practica' + (section === 'ejercicios' ? '' : '?sec=' + section + '&lista=' + window.dictApp.getList()));
   }
 
   function showSection(next) {
@@ -195,6 +196,7 @@
 
   function applyParams(params) {
     const sec = params.get('sec');
+    if (params.get('lista')) window.dictApp.setList(params.get('lista'));
     if (sectionBtns.some(function (b) { return b.dataset.section === sec; })) showSection(sec);
     const ej = params.get('ej');
     if (P.EXERCISES.some(function (x) { return x.id === ej; })) {
@@ -212,5 +214,5 @@
     if (state.type === 'build') renderBoard();
   }
 
-  window.practiceApp = { state: state, applyParams: applyParams, render: render };
+  window.practiceApp = { state: state, applyParams: applyParams, render: render, syncHash: syncHash };
 })();
